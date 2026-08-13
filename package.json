@@ -1,0 +1,30 @@
+{
+  "name": "zed-file-history",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Per-file git history explorer with a commit graph, diffs and rename tracking.",
+  "bin": {
+    "zed-file-history": "./dist/server/src/cli.js"
+  },
+  "scripts": {
+    "build": "pnpm run build:web && pnpm run build:server",
+    "build:web": "vite build",
+    "build:server": "tsc -p tsconfig.json",
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit"
+  },
+  "dependencies": {
+    "highlight.js": "^11.12.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

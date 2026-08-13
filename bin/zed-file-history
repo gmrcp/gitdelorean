@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+
+# Zed spawns tasks without a login shell. Version managers are absent from PATH
+# there, and an asdf shim on PATH still fails because it re-execs `asdf` itself,
+# so test that node actually runs rather than that it merely resolves.
+#
+# The recovery shell is interactive because version managers are commonly set up
+# in ~/.zshrc, which a non-interactive login shell never reads.
+#
+# Startup files often chatter on stdout, so PATH is printed on its own line and
+# only the last line is kept.
+if ! node --version >/dev/null 2>&1; then
+  PATH=$("${SHELL:-/bin/zsh}" -ilc 'printf "\n%s" "$PATH"' 2>/dev/null | tail -n 1) || true
+  export PATH
+fi
+
+exec node "$ROOT/dist/server/src/cli.js" "$@"
