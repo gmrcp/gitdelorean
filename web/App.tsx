@@ -21,6 +21,13 @@ export function App(): React.JSX.Element {
   const [blob, setBlob] = useState<BlobResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(true)
+  const [highlight, setHighlight] = useState(
+    () => localStorage.getItem("syntax-highlight") !== "off",
+  )
+
+  useEffect(() => {
+    localStorage.setItem("syntax-highlight", highlight ? "on" : "off")
+  }, [highlight])
 
   // The CLI retargets this server when it is launched again from the editor.
   useEffect(() => {
@@ -133,6 +140,9 @@ export function App(): React.JSX.Element {
           return
         case "f":
           setView("file")
+          return
+        case "s":
+          setHighlight((enabled) => !enabled)
           return
         default:
           return
@@ -267,6 +277,15 @@ export function App(): React.JSX.Element {
                 >
                   File at this commit <kbd>f</kbd>
                 </button>
+
+                <label className="toggle" title="Syntax highlighting (s)">
+                  <input
+                    type="checkbox"
+                    checked={highlight}
+                    onChange={(event) => setHighlight(event.target.checked)}
+                  />
+                  Syntax <kbd>s</kbd>
+                </label>
               </div>
 
               <div className="content">
@@ -276,6 +295,8 @@ export function App(): React.JSX.Element {
                       patch={patch.patch}
                       binary={patch.binary}
                       truncated={patch.truncated}
+                      path={commit.path}
+                      highlight={highlight}
                     />
                   ) : (
                     <p className="empty">Loading diff…</p>
@@ -286,6 +307,7 @@ export function App(): React.JSX.Element {
                     missingReason={blob.missingReason}
                     path={commit.path}
                     truncated={blob.truncated}
+                    highlight={highlight}
                   />
                 ) : (
                   <p className="empty">Loading file…</p>
