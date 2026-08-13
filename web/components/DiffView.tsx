@@ -1,6 +1,6 @@
 import { useMemo } from "react"
 import { countChanges, type DiffHunk, parsePatch } from "../diff"
-import { highlightToLines, languageFor } from "../highlight"
+import { detectLanguage, highlightToLines, languageFor } from "../highlight"
 
 interface Props {
   patch: string
@@ -48,7 +48,16 @@ function highlightHunk(hunk: DiffHunk, language: string): (string | null)[] {
 
 export function DiffView({ patch, binary, truncated, path, highlight }: Props): React.JSX.Element {
   const files = useMemo(() => parsePatch(patch), [patch])
-  const language = useMemo(() => languageFor(path), [path])
+  const language = useMemo(() => {
+    const known = languageFor(path)
+    if (known) return known
+    // Detect once across the whole patch, so extensionless files still highlight
+    // and every hunk agrees on the grammar.
+    const sample = files
+      .flatMap((file) => file.hunks.flatMap((hunk) => hunk.lines.map((line) => line.text)))
+      .join("\n")
+    return sample ? detectLanguage(sample) : undefined
+  }, [files, path])
 
   const highlighted = useMemo(() => {
     if (!highlight || !language) return null

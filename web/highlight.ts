@@ -1,4 +1,7 @@
-import hljs from "highlight.js/lib/common"
+// The full build, not highlight.js/lib/common: that bundles only ~37 grammars and
+// silently omits Elixir, Zig, Nix and plenty more, which reads as "highlighting is
+// broken" for exactly the languages an alias here promises to support.
+import hljs from "highlight.js"
 
 const ALIASES: Record<string, string> = {
   ts: "typescript",
@@ -62,4 +65,11 @@ export function highlightToLines(text: string, language: string): string[] {
 
 export function autoHighlightToLines(text: string): string[] {
   return splitHighlightedLines(hljs.highlightAuto(text).value)
+}
+
+const DETECT_SAMPLE = 20_000
+
+/** Auto-detection is capped because highlightAuto tries every grammar in turn. */
+export function detectLanguage(sample: string): string | undefined {
+  return hljs.highlightAuto(sample.slice(0, DETECT_SAMPLE)).language
 }
