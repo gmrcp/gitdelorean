@@ -1,9 +1,11 @@
 import type {
   BlobResponse,
+  FindResponse,
   HistoryResponse,
   PatchResponse,
   RepoInfo,
   Target,
+  TreeResponse,
 } from "../shared/types"
 
 const token = new URLSearchParams(window.location.search).get("token") ?? ""
@@ -36,3 +38,9 @@ export const getPatch = (
 
 export const getBlob = (repo: string, sha: string, path: string): Promise<BlobResponse> =>
   api<BlobResponse>("blob", { repo, sha, path })
+
+export const getTree = (repo: string, ref: string, dir: string): Promise<TreeResponse> =>
+  api<TreeResponse>("tree", { repo, ref, dir })
+
+export const findFiles = (repo: string, ref: string, q: string): Promise<FindResponse> =>
+  api<FindResponse>("find", { repo, ref, q })

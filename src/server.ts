@@ -5,7 +5,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { dirname, extname, join, normalize, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { Target } from "../shared/types.js"
-import { blobAt, commitPatch, currentRef, fileHistory, GitError, listBranches } from "./git.js"
+import {
+  blobAt,
+  commitPatch,
+  currentRef,
+  fileHistory,
+  findFiles,
+  GitError,
+  listBranches,
+  listTree,
+} from "./git.js"
 import { writeRecord } from "./record.js"
 
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "web")
@@ -116,6 +125,20 @@ async function handleApi(url: URL, res: ServerResponse): Promise<void> {
     }
     case "blob": {
       const result = await blobAt(repo, requireParam(url, "sha"), requireParam(url, "path"))
+      return sendJson(res, 200, result)
+    }
+    case "tree": {
+      const entries = await listTree(repo, requireParam(url, "ref"), url.searchParams.get("dir") ?? "")
+      return sendJson(res, 200, { entries })
+    }
+    case "find": {
+      const limit = Number.parseInt(url.searchParams.get("limit") ?? "200", 10)
+      const result = await findFiles(
+        repo,
+        requireParam(url, "ref"),
+        url.searchParams.get("q") ?? "",
+        limit,
+      )
       return sendJson(res, 200, result)
     }
     default:

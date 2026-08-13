@@ -2,8 +2,10 @@ import { useEffect, useState } from "react"
 import type { BlobResponse, HistoryResponse, PatchResponse, RepoInfo, Target } from "../shared/types"
 import { getBlob, getHistory, getPatch, getRepo, getTarget } from "./api"
 import { BlobView } from "./components/BlobView"
+import { BranchPicker } from "./components/BranchPicker"
 import { CommitGraph } from "./components/CommitGraph"
 import { DiffView } from "./components/DiffView"
+import { FileTree } from "./components/FileTree"
 import { absoluteTime, relativeTime, splitPath } from "./format"
 
 type View = "diff" | "file"
@@ -14,6 +16,9 @@ export function App(): React.JSX.Element {
   const [target, setTarget] = useState<Target | null>(null)
   const [repo, setRepo] = useState<RepoInfo | null>(null)
   const [ref, setRef] = useState("")
+  /** Seeded from the CLI's target, then owned by the file tree. */
+  const [path, setPath] = useState("")
+  const [treeOpen, setTreeOpen] = useState(() => localStorage.getItem("file-tree") !== "closed")
   const [history, setHistory] = useState<HistoryResponse | null>(null)
   const [selected, setSelected] = useState(0)
   const [view, setView] = useState<View>("diff")
@@ -29,6 +34,10 @@ export function App(): React.JSX.Element {
     localStorage.setItem("syntax-highlight", highlight ? "on" : "off")
   }, [highlight])
 
+  useEffect(() => {
+    localStorage.setItem("file-tree", treeOpen ? "open" : "closed")
+  }, [treeOpen])
+
   // The CLI retargets this server when it is launched again from the editor.
   useEffect(() => {
     let seen = -1
@@ -41,6 +50,7 @@ export function App(): React.JSX.Element {
         seen = next.version
         setTarget(next)
         setRef(next.ref)
+        setPath(next.path)
         setError(null)
       } catch (cause) {
         if (!stopped) setError(String(cause))
@@ -63,11 +73,11 @@ export function App(): React.JSX.Element {
   }, [target])
 
   useEffect(() => {
-    if (!target || !ref) return
+    if (!target || !ref || !path) return
     setBusy(true)
     let stale = false
 
-    getHistory(target.repoRoot, target.path, ref)
+    getHistory(target.repoRoot, path, ref)
       .then((next) => {
         if (stale) return
         setHistory(next)
@@ -84,7 +94,7 @@ export function App(): React.JSX.Element {
     return () => {
       stale = true
     }
-  }, [target, ref])
+  }, [target, ref, path])
 
   const commits = history?.commits ?? []
   const commit = commits[selected]
@@ -144,6 +154,9 @@ export function App(): React.JSX.Element {
         case "s":
           setHighlight((enabled) => !enabled)
           return
+        case "e":
+          setTreeOpen((open) => !open)
+          return
         default:
           return
       }
@@ -154,13 +167,24 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener("keydown", onKey)
   }, [commits.length])
 
-  const { dir, name } = splitPath(target?.path ?? "")
+  const { dir, name } = splitPath(path)
 
   return (
     <div className="app">
       <header className="header">
+        <button
+          type="button"
+          className="tree-toggle"
+          data-open={treeOpen}
+          onClick={() => setTreeOpen((open) => !open)}
+          title="Toggle file tree (e)"
+          aria-label="Toggle file tree"
+        >
+          ☰
+        </button>
+
         <div className="header-file">
-          <h1 title={target?.path}>
+          <h1 title={path}>
             <span className="path-dir">{dir}</span>
             <span className="path-name">{name}</span>
           </h1>
@@ -168,17 +192,7 @@ export function App(): React.JSX.Element {
         </div>
 
         <div className="header-controls">
-          <label className="branch">
-            <span>Branch</span>
-            <select value={ref} onChange={(event) => setRef(event.target.value)}>
-              {repo && !repo.branches.includes(ref) && <option value={ref}>{ref}</option>}
-              {repo?.branches.map((branch) => (
-                <option key={branch} value={branch}>
-                  {branch}
-                </option>
-              ))}
-            </select>
-          </label>
+          <BranchPicker value={ref} branches={repo?.branches ?? []} onSelect={setRef} />
 
           <div className="stepper">
             <button
@@ -206,7 +220,13 @@ export function App(): React.JSX.Element {
 
       {error && <div className="banner banner--error">{error}</div>}
 
-      <main className="panes">
+      <main className="panes" data-tree={treeOpen}>
+        {treeOpen && target && (
+          <section className="pane pane--tree">
+            <FileTree repo={target.repoRoot} refName={ref} selected={path} onSelect={setPath} />
+          </section>
+        )}
+
         <section className="pane pane--graph">
           {busy && commits.length === 0 && <p className="empty">Reading history…</p>}
           {!busy && commits.length === 0 && !error && (

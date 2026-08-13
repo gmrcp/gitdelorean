@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import type { ChangeKind, Commit } from "../shared/types.js"
+import type { ChangeKind, Commit, TreeEntry } from "../shared/types.js"
 
 const run = promisify(execFile)
 
@@ -190,6 +190,78 @@ export async function commitPatch(
 
   const { text, truncated } = truncate(raw)
   return { patch: text, binary: /^Binary files /m.test(raw), truncated }
+}
+
+/**
+ * One directory level at `ref`. `ls-tree <ref>:<dir>` yields bare names, and `-z`
+ * keeps paths literal instead of git's quoted form for spaces and non-ASCII.
+ */
+export async function listTree(repo: string, ref: string, dir: string): Promise<TreeEntry[]> {
+  assertArgument(ref, "ref")
+
+  const out = await git(repo, [
+    "ls-tree",
+    "-z",
+    `${ref}:${dir}`,
+    "--format=%(objecttype)%x09%(path)",
+  ])
+
+  const entries: TreeEntry[] = []
+  for (const record of out.split("\0")) {
+    if (!record) continue
+    const tab = record.indexOf("\t")
+    const type = record.slice(0, tab)
+    const name = record.slice(tab + 1)
+    // Submodules come back as `commit` and cannot be walked or read here.
+    if (type !== "blob" && type !== "tree") continue
+    entries.push({ name, path: dir ? `${dir}/${name}` : name, type })
+  }
+
+  return entries.sort((a, b) =>
+    a.type === b.type ? a.name.localeCompare(b.name) : a.type === "tree" ? -1 : 1,
+  )
+}
+
+/** Keyed by commit sha, so it self-invalidates when a branch moves on. */
+const fileIndex = new Map<string, string[]>()
+const MAX_INDEXED_REFS = 8
+
+async function trackedFiles(repo: string, ref: string): Promise<string[]> {
+  const sha = (await git(repo, ["rev-parse", "--verify", `${ref}^{commit}`])).trim()
+
+  const cached = fileIndex.get(sha)
+  if (cached) return cached
+
+  const out = await git(repo, ["ls-tree", "-r", "-z", "--name-only", sha])
+  const paths = out.split("\0").filter(Boolean)
+
+  if (fileIndex.size >= MAX_INDEXED_REFS) fileIndex.clear()
+  fileIndex.set(sha, paths)
+  return paths
+}
+
+export async function findFiles(
+  repo: string,
+  ref: string,
+  query: string,
+  limit: number,
+): Promise<{ matches: string[]; total: number }> {
+  assertArgument(ref, "ref")
+  const paths = await trackedFiles(repo, ref)
+  const needle = query.trim().toLowerCase()
+  if (!needle) return { matches: [], total: paths.length }
+
+  const scored: { path: string; rank: number }[] = []
+  for (const path of paths) {
+    const at = path.toLowerCase().indexOf(needle)
+    if (at === -1) continue
+    // A hit in the file name beats one buried in a parent directory.
+    const inName = at > path.lastIndexOf("/")
+    scored.push({ path, rank: (inName ? 0 : 1000) + path.length })
+  }
+
+  scored.sort((a, b) => a.rank - b.rank || a.path.localeCompare(b.path))
+  return { matches: scored.slice(0, limit).map((entry) => entry.path), total: paths.length }
 }
 
 export async function blobAt(

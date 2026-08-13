@@ -49,6 +49,21 @@ page you already have open rather than starting a second server.
 | `d`            | Diff view                  |
 | `f`            | File at this commit        |
 | `s`            | Toggle syntax highlighting |
+| `e`            | Toggle the file tree       |
+
+### Browsing files and branches
+
+The sidebar (`e`) walks the tree of files tracked at the current branch, expanded to
+reveal whatever you opened with. Typing in its box searches every tracked file at that
+branch, ranking name matches above directory matches. Picking a file swaps the history
+without going back to the terminal.
+
+The branch control searches rather than scrolls, which matters on repositories with a
+few thousand branches. Arrow keys move, `Enter` selects, `Escape` closes.
+
+Both read from git's object database at the selected ref, not the working tree, so
+build output and ignored files never show up — and the tree reflects the branch you are
+looking at rather than the one checked out.
 
 ### Reading the graph
 

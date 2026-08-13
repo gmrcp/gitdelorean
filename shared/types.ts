@@ -47,6 +47,22 @@ export interface PatchResponse {
   truncated: boolean
 }
 
+export interface TreeEntry {
+  name: string
+  path: string
+  type: "blob" | "tree"
+}
+
+export interface TreeResponse {
+  entries: TreeEntry[]
+}
+
+export interface FindResponse {
+  matches: string[]
+  /** Total tracked files at this ref, so the UI can say how much it searched. */
+  total: number
+}
+
 export interface BlobResponse {
   content: string | null
   /** Set when the blob does not exist at this commit, e.g. the commit deleted the file. */
