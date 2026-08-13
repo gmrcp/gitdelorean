@@ -1,11 +1,11 @@
 {
-  "name": "zed-file-history",
+  "name": "gitdelorean",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Per-file git history explorer with a commit graph, diffs and rename tracking.",
+  "description": "Travel back through a single file's git history: commit graph, diffs, and rename tracking.",
   "bin": {
-    "zed-file-history": "./dist/server/src/cli.js"
+    "gitdelorean": "./dist/server/src/cli.js"
   },
   "scripts": {
     "build": "pnpm run build:web && pnpm run build:server",

@@ -8,7 +8,7 @@ export interface ServerRecord {
   pid: number
 }
 
-const RECORD_PATH = join(homedir(), ".config", "zed-file-history", "server.json")
+const RECORD_PATH = join(homedir(), ".config", "gitdelorean", "server.json")
 
 export async function readRecord(): Promise<ServerRecord | null> {
   try {

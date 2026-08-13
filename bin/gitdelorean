@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+
+# Editors and GUI launchers spawn commands without a login shell, so version
+# managers are missing from PATH. An asdf shim on PATH still fails there because
+# it re-execs `asdf` itself, so test that node runs rather than that it resolves.
+#
+# The recovery shell is interactive because version managers are commonly set up
+# in ~/.zshrc, which a non-interactive login shell never reads. Startup files
+# often chatter on stdout, so PATH is printed on its own line and only the last
+# line is kept.
+if ! node --version >/dev/null 2>&1; then
+  PATH=$("${SHELL:-/bin/zsh}" -ilc 'printf "\n%s" "$PATH"' 2>/dev/null | tail -n 1) || true
+  export PATH
+fi
+
+exec node "$ROOT/dist/server/src/cli.js" "$@"

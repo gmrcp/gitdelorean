@@ -1,79 +1,54 @@
-# zed-file-history
+# gitdelorean
 
-Per-file git history explorer. Opens on the file you are editing in Zed, draws the
-commits that touched it as a graph, and lets you step backwards and forwards through
-them showing either the diff or the file as it stood at that commit. It follows the
-file across renames and moves.
+Travel back through one file's history. Point it at a file and it draws every commit
+that touched that file as a graph, then lets you step backwards and forwards through
+them showing either the diff or the file exactly as it stood at that commit.
 
-## Why this is not a Zed extension
+It follows the file across renames and moves, so history does not stop at the point
+somebody reorganised the directory tree.
 
-Zed extensions can only provide languages, debuggers, themes, icon themes, snippets
-and MCP servers. Custom panels and webviews are an [unimplemented draft
-RFC](https://github.com/zed-industries/zed/discussions/53403), so a commit graph with
-a diff viewer cannot render inside Zed today. This is a standalone app that Zed
-launches on the current file through a task and a keybinding.
+```bash
+gitdelorean src/app/server.ts --ref main
+```
+
+Opens in your browser. Works on any git repository, from any editor or none.
 
 ## Install
 
+Requires node 20+, git, and pnpm.
+
 ```bash
-git clone https://github.com/gmrcp/zed-file-history.git
-cd zed-file-history
+git clone https://github.com/gmrcp/gitdelorean.git
+cd gitdelorean
 pnpm install && pnpm build
 ```
 
-Then add a task in `~/.config/zed/tasks.json`, pointing `command` at the launcher in
-the directory you just cloned:
+Then put the launcher on your PATH:
 
-```json
-[
-  {
-    "label": "File history",
-    "command": "/absolute/path/to/zed-file-history/bin/zed-file-history",
-    "args": ["$ZED_FILE"],
-    "cwd": "$ZED_WORKTREE_ROOT",
-    "use_new_terminal": false,
-    "allow_concurrent_runs": false,
-    "reveal": "no_focus",
-    "hide": "on_success"
-  }
-]
-```
-
-And a keybinding in `~/.config/zed/keymap.json`:
-
-```json
-[
-  {
-    "context": "Workspace",
-    "bindings": {
-      "cmd-shift-h": ["task::Spawn", { "task_name": "File history" }]
-    }
-  }
-]
+```bash
+ln -s "$PWD/bin/gitdelorean" /usr/local/bin/gitdelorean
 ```
 
 ## Use
 
-Press <kbd>cmd-shift-h</kbd> in Zed with a file open. The app opens in your browser on
-that file's history. Pressing it again on a different file retargets the page that is
-already open rather than starting a second server.
-
-From a terminal:
-
 ```bash
-bin/zed-file-history path/to/file.ts --ref main
+gitdelorean <file> [--ref <branch>]
 ```
+
+`--ref` defaults to the current branch. You can also switch branches from the
+dropdown once the page is open. Running it again on a different file retargets the
+page you already have open rather than starting a second server.
 
 ### Keys
 
-| Key            | Action                            |
-| -------------- | --------------------------------- |
-| `↓` `→` `j`    | Older commit                      |
-| `↑` `←` `k`    | Newer commit                      |
-| `Home` / `End` | Newest / oldest commit            |
-| `d`            | Diff view                         |
-| `f`            | File at this commit               |
-| `s`            | Toggle syntax highlighting        |
+| Key            | Action                     |
+| -------------- | -------------------------- |
+| `↓` `→` `j`    | Older commit               |
+| `↑` `←` `k`    | Newer commit               |
+| `Home` / `End` | Newest / oldest commit     |
+| `d`            | Diff view                  |
+| `f`            | File at this commit        |
+| `s`            | Toggle syntax highlighting |
 
 ### Reading the graph
 
@@ -85,34 +60,109 @@ bin/zed-file-history path/to/file.ts --ref main
 | Dashed circle | Deleted                         |
 | Outer ring    | Merge commit                    |
 
-Node and avatar colour is derived from the author's email, so one contributor keeps one
-colour down the graph. A dashed band under a diamond names the path the file had before
-that commit; every commit below the band uses that older path.
+Node and avatar colour comes from the author's email, so one contributor keeps one
+colour down the graph. A dashed band under a diamond names the path the file had
+before that commit; every commit below the band uses that older path.
+
+## Editor integration
+
+It is a plain CLI taking a path, so anything that can run a command with the current
+file's path can launch it.
+
+<details>
+<summary>Zed</summary>
+
+In `~/.config/zed/tasks.json`:
+
+```json
+[
+  {
+    "label": "gitdelorean",
+    "command": "/absolute/path/to/gitdelorean/bin/gitdelorean",
+    "args": ["$ZED_FILE"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "no_focus",
+    "hide": "on_success"
+  }
+]
+```
+
+And in `~/.config/zed/keymap.json`:
+
+```json
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      "cmd-shift-h": ["task::Spawn", { "task_name": "gitdelorean" }]
+    }
+  }
+]
+```
+
+</details>
+
+<details>
+<summary>VS Code</summary>
+
+In `.vscode/tasks.json`, with a keybinding pointing at the task label:
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "gitdelorean",
+      "type": "shell",
+      "command": "/absolute/path/to/gitdelorean/bin/gitdelorean",
+      "args": ["${file}"],
+      "presentation": { "reveal": "silent" }
+    }
+  ]
+}
+```
+
+</details>
+
+<details>
+<summary>Neovim</summary>
+
+```lua
+vim.keymap.set("n", "<leader>gh", function()
+  vim.system({ "gitdelorean", vim.fn.expand("%:p") })
+end, { desc = "gitdelorean" })
+```
+
+</details>
 
 ## How rename tracking works
 
 `git log --follow` reports each commit against the path the file had at that point in
 history, so the walk carries the path backwards: a rename entry names the older path,
-which every commit below it must then use. This matters because `git show <sha>:<path>`
-fails outright if given the file's present-day path for a commit that predates the
-rename, and diffs across a rename need both paths passed so git pairs them instead of
-reporting an unrelated delete and add.
+which every commit below it must then use.
+
+This is load-bearing rather than cosmetic. `git show <sha>:<path>` fails outright when
+given a file's present-day path for a commit that predates the rename, and a diff
+across a rename needs both paths passed so git pairs them instead of reporting an
+unrelated delete plus add.
 
 ## Syntax highlighting in diffs
 
 A diff line highlighted on its own would break every construct spanning more than one
-line, so each hunk is rebuilt into its pre- and post-image, each highlighted whole, then
-split back apart. A construct opened above the hunk still starts mid-token, which is the
-limit of what a patch alone can support. Press `s` to turn highlighting off; the choice
-persists.
+line, so each hunk is rebuilt into its pre- and post-image, each highlighted whole,
+then split back apart. A construct opened above the hunk still starts mid-token, which
+is the limit of what a patch alone can support. Press `s` to turn highlighting off; the
+choice persists.
 
 ## Notes
 
 - The server binds to `127.0.0.1`, requires a random per-run token on every API call,
-  and rejects requests whose `Host` header is not loopback, so a page you visit cannot
-  read your repository through it.
-- It exits after an hour idle.
+  and rejects requests whose `Host` header is not loopback, so a page you happen to
+  visit cannot read your repository through it.
+- It exits after an hour idle. Runtime state lives in `~/.config/gitdelorean`.
 - History is capped at 400 commits per file; the graph says so when it truncates.
-- `bin/zed-file-history` recovers `PATH` from an interactive login shell when `node` is
-  not directly runnable, because Zed spawns tasks without one and version-manager shims
-  fail there.
+- `bin/gitdelorean` recovers `PATH` from an interactive login shell when `node` is not
+  directly runnable, because editors and GUI launchers spawn commands without one and
+  version-manager shims fail there.

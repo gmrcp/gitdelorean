@@ -29,7 +29,7 @@ function parseArgs(argv: string[]): Options {
   }
 
   if (!file) {
-    console.error("Usage: zed-file-history <file> [--ref <branch>]")
+    console.error("Usage: gitdelorean <file> [--ref <branch>]")
     process.exit(1)
   }
   return { file, ref }
