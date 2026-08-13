@@ -65,6 +65,14 @@ Both read from git's object database at the selected ref, not the working tree, 
 build output and ignored files never show up — and the tree reflects the branch you are
 looking at rather than the one checked out.
 
+### Resizing panels
+
+Drag the dividers between panels; double-click one to put it back. Widths persist.
+
+They are stored as preferences rather than applied literally, so a narrow window or a
+widened neighbour shrinks a panel on screen without discarding the size you chose. The
+detail panel always keeps at least 320px, so no drag can squeeze it out of existence.
+
 ### Reading the graph
 
 | Node          | Meaning                         |

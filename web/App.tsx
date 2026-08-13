@@ -6,11 +6,25 @@ import { BranchPicker } from "./components/BranchPicker"
 import { CommitGraph } from "./components/CommitGraph"
 import { DiffView } from "./components/DiffView"
 import { FileTree } from "./components/FileTree"
+import { Resizer } from "./components/Resizer"
 import { absoluteTime, relativeTime, splitPath } from "./format"
 
 type View = "diff" | "file"
 
 const POLL_MS = 2000
+
+const TREE_WIDTH = { default: 250, min: 160, max: 560 }
+const GRAPH_WIDTH = { default: 400, min: 260, max: 1000 }
+/** Detail pane keeps at least this much, so no drag can squeeze it away. */
+const DETAIL_MIN = 320
+const RESIZER_PX = 6
+const RESIZER = `${RESIZER_PX}px`
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), max)
+
+const storedWidth = (key: string, fallback: number): number =>
+  Number(localStorage.getItem(key)) || fallback
 
 export function App(): React.JSX.Element {
   const [target, setTarget] = useState<Target | null>(null)
@@ -19,6 +33,17 @@ export function App(): React.JSX.Element {
   /** Seeded from the CLI's target, then owned by the file tree. */
   const [path, setPath] = useState("")
   const [treeOpen, setTreeOpen] = useState(() => localStorage.getItem("file-tree") !== "closed")
+  const [treeWidth, setTreeWidth] = useState(() => storedWidth("tree-width", TREE_WIDTH.default))
+  const [graphWidth, setGraphWidth] = useState(() =>
+    storedWidth("graph-width", GRAPH_WIDTH.default),
+  )
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+
+  useEffect(() => {
+    const onResize = (): void => setViewportWidth(window.innerWidth)
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, [])
   const [history, setHistory] = useState<HistoryResponse | null>(null)
   const [selected, setSelected] = useState(0)
   const [view, setView] = useState<View>("diff")
@@ -37,6 +62,11 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     localStorage.setItem("file-tree", treeOpen ? "open" : "closed")
   }, [treeOpen])
+
+  useEffect(() => {
+    localStorage.setItem("tree-width", String(treeWidth))
+    localStorage.setItem("graph-width", String(graphWidth))
+  }, [treeWidth, graphWidth])
 
   // The CLI retargets this server when it is launched again from the editor.
   useEffect(() => {
@@ -168,6 +198,28 @@ export function App(): React.JSX.Element {
   }, [commits.length])
 
   const { dir, name } = splitPath(path)
+  const showTree = treeOpen && target !== null
+
+  // Stored widths are preferences; these are what actually fits right now. Deriving
+  // them per render means a narrow window or a wide sibling shrinks a panel on
+  // screen without overwriting what the user dragged.
+  const available =
+    viewportWidth - DETAIL_MIN - RESIZER_PX - (showTree ? RESIZER_PX : 0)
+  const shownTree = showTree
+    ? clamp(treeWidth, TREE_WIDTH.min, Math.max(TREE_WIDTH.min, available - GRAPH_WIDTH.min))
+    : 0
+  const shownGraph = clamp(
+    graphWidth,
+    GRAPH_WIDTH.min,
+    Math.max(GRAPH_WIDTH.min, available - shownTree),
+  )
+
+  const columns = [
+    ...(showTree ? [`${shownTree}px`, RESIZER] : []),
+    `${shownGraph}px`,
+    RESIZER,
+    "1fr",
+  ].join(" ")
 
   return (
     <div className="app">
@@ -220,11 +272,20 @@ export function App(): React.JSX.Element {
 
       {error && <div className="banner banner--error">{error}</div>}
 
-      <main className="panes" data-tree={treeOpen}>
-        {treeOpen && target && (
-          <section className="pane pane--tree">
-            <FileTree repo={target.repoRoot} refName={ref} selected={path} onSelect={setPath} />
-          </section>
+      <main className="panes" style={{ gridTemplateColumns: columns }}>
+        {showTree && (
+          <>
+            <section className="pane pane--tree">
+              <FileTree repo={target.repoRoot} refName={ref} selected={path} onSelect={setPath} />
+            </section>
+            <Resizer
+              label="Resize file tree"
+              onReset={() => setTreeWidth(TREE_WIDTH.default)}
+              onResize={(delta) =>
+                setTreeWidth(clamp(shownTree + delta, TREE_WIDTH.min, TREE_WIDTH.max))
+              }
+            />
+          </>
         )}
 
         <section className="pane pane--graph">
@@ -239,6 +300,14 @@ export function App(): React.JSX.Element {
             onSelect={setSelected}
           />
         </section>
+
+        <Resizer
+          label="Resize commit list"
+          onReset={() => setGraphWidth(GRAPH_WIDTH.default)}
+          onResize={(delta) =>
+            setGraphWidth(clamp(shownGraph + delta, GRAPH_WIDTH.min, GRAPH_WIDTH.max))
+          }
+        />
 
         <section className="pane pane--detail">
           {commit ? (

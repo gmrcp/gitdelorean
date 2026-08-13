@@ -198,14 +198,10 @@ body {
 /* ---------- layout ---------- */
 
 .panes {
+  /* Columns come from inline style: dragging a resizer rewrites them. */
   display: grid;
-  grid-template-columns: minmax(320px, 430px) 1fr;
   flex: 1;
   min-height: 0;
-}
-
-.panes[data-tree="true"] {
-  grid-template-columns: 250px minmax(300px, 400px) 1fr;
 }
 
 .pane {
@@ -953,4 +949,45 @@ kbd {
   padding: 10px;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/* ---------- panel resizers ---------- */
+
+.resizer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  background: var(--border);
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer[data-dragging="true"] {
+  background: var(--accent);
+}
+
+/* Widen the pointer target past the 6px the column actually occupies. */
+.resizer::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.resizer-grip {
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background: var(--border-strong);
+}
+
+.resizer:hover .resizer-grip,
+.resizer[data-dragging="true"] .resizer-grip {
+  background: var(--bg);
+}
+
+body:has(.resizer[data-dragging="true"]) {
+  cursor: col-resize;
+  user-select: none;
 }
